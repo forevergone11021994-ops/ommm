@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>English Shooting Range 🎯 (Move & Miss Version)</title>
+<style>
+  :root{
+    --neon:#00eaff;
+    --neon2:#ff2fd0;
+    --neon3:#b3ff00;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; font-family:'Comic Sans MS','Trebuchet MS',sans-serif;}
+  body{
+    min-height:100vh;
+    background: url("https://i.yapx.ru/d7zoC.jpg") center/cover no-repeat;
+    overflow:hidden;
+    color:#fff;
+    user-select:none;
+  }
+
+  /* ===== ПРОГРЕСС БАР ===== */
+  #topbar{
+    position:fixed; top:0; left:0; width:100%;
+    display:flex; align-items:center; gap:15px;
+    padding:12px 20px; z-index:50;
+    background:linear-gradient(180deg, rgba(10,5,25,.85), rgba(10,5,25,0));
+  }
+  #progressWrap{
+    flex:1; height:26px; border-radius:20px;
+    background:#1a0f33;
+    box-shadow:inset 0 0 10px #000, 0 0 12px var(--neon);
+    border:2px solid var(--neon);
+    overflow:hidden; position:relative;
+  }
+  #progressBar{
+    height:100%; width:0%;
+    background:linear-gradient(90deg,var(--neon),var(--neon2));
+    box-shadow:0 0 18px var(--neon2);
+    transition:width .5s ease;
+  }
+  #progressText{
+    position:absolute; width:100%; text-align:center;
+    top:2px; font-weight:bold; text-shadow:0 0 6px #000;
+  }
+  #score{
+    font-size:22px; font-weight:bold; color:var(--neon3);
+    text-shadow:0 0 10px var(--neon3);
+    min-width:120px; text-align:right;
+  }
+  .toy-slots{display:flex; gap:4px;}
+  .toy-slot{
+    width:28px;height:28px;border-radius:8px;
+    border:2px solid var(--neon2); opacity:.25;
+    display:flex;align-items:center;justify-content:center;font-size:16px;
+    transition:.3s;
+  }
+  .toy-slot.filled{opacity:1; box-shadow:0 0 12px var(--neon2); background:#33113a;}
+
+  /* ===== ИГРОВОЕ ПОЛЕ ===== */
+  #game{
+    position:relative; width:100vw; height:100vh; cursor:crosshair;
+  }
+  #targets_area{
+    position:absolute; top:80px; left:0; width:100%; height:calc(100% - 300px);
+    overflow:hidden;
+  }
+  .target{
+    position:absolute;
+    width:100px; height:100px;
+    transition:transform .2s;
+    pointer-events: auto;
+  }
+  .target img, .target .fallback{
+    width:100%; height:100%; object-fit:contain;
+    filter:drop-shadow(0 0 12px var(--neon));
+    border-radius:50%;
+  }
+  .target .fallback{
+    background: radial-gradient(circle, #fff 0 14%, #ff2b2b 14% 30%, #fff 30% 46%, #ff2b2b 46% 62%, #fff 62% 78%, #ff2b2b 78% 100%);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:bold;color:#111;font-size:26px;
+    border:3px solid #fff;
+    box-shadow:0 0 15px var(--neon), inset 0 0 10px rgba(0,0,0,.4);
+  }
+  .target.hit{animation:blowup .5s forwards; pointer-events: none;}
+  @keyframes blowup{
+    0%{transform:scale(1) rotate(0);opacity:1;}
+    40%{transform:scale(1.4) rotate(20deg);}
+    100%{transform:scale(0) rotate(160deg);opacity:0;}
+  }
+
+  /* ===== ПЕРСОНАЖ ===== */
+  #character_wrap{
+    position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+    z-index:20; pointer-events:none;
+  }
+  #character, .char-fallback {
+    width:220px; height:auto;
+    filter:drop-shadow(0 0 20px var(--neon2));
+  }
+  #character.shoot, .char-fallback.shoot{animation:recoil .25s;}
+  @keyframes recoil{
+    0%{transform:rotate(0);}
+    30%{transform:translateY(8px) rotate(-3deg);}
+    100%{transform:rotate(0);}
+  }
+  .char-fallback{
+    width:180px;height:230px;
+    background:linear-gradient(160deg,#ff2fd0,#7a1fff);
+    border-radius:90px 90px 30px 30px;
+    border:4px solid #fff;
+    display:flex;align-items:flex-end;justify-content:center;
+    font-size:60px;padding-bottom:20px;
+  }
+
+  /* ===== ШАРИК И ТРАССЕР ===== */
+  .ball{
+    position:absolute; width:20px; height:20px; border-radius:50%;
+    background:#fff; box-shadow:0 0 20px var(--neon), 0 0 40px var(--neon2);
+    z-index:30; pointer-events:none;
+  }
+
+  /* ===== КАРТОЧКА ===== */
+  #cardOverlay{
+    position:fixed; inset:0; z-index:100;
+    display:none; align-items:center; justify-content:center;
+    background:rgba(5,2,15,.7); backdrop-filter:blur(4px);
+  }
+  #card{
+    width:min(90vw,420px); background:linear-gradient(160deg,#241145,#120826);
+    border:3px solid var(--neon); border-radius:26px; padding:34px 28px;
+    text-align:center; box-shadow:0 0 35px var(--neon);
+    animation:pop .4s cubic-bezier(.17,.89,.32,1.28);
+  }
+  @keyframes pop{0%{transform:scale(.4);opacity:0;}100%{transform:scale(1);opacity:1;}}
+  #cardWord{font-size:46px; font-weight:bold; margin:18px 0 26px; text-shadow:0 0 14px var(--neon2);}
+
+  .btn3d{
+    cursor:pointer; border:none; padding:16px 46px; font-size:22px; font-weight:bold;
+    color:#fff; border-radius:18px; background:linear-gradient(180deg,var(--neon3),#6e9c00);
+    box-shadow:0 7px 0 #3d5700, 0 0 22px var(--neon3); transition:.08s;
+  }
+  .btn3d:active{transform:translateY(6px); box-shadow:0 1px 0 #3d5700;}
+
+  #prize{position:fixed; inset:0; z-index:120; display:none; align-items:center; justify-content:center; pointer-events:none;}
+  #prizeBox{text-align:center; animation:prizeIn .5s cubic-bezier(.17,.89,.32,1.4);}
+  @keyframes prizeIn{0%{transform:scale(0);} 100%{transform:scale(1);}}
+  
+  #win{position:fixed; inset:0; z-index:200; display:none; flex-direction:column; align-items:center; justify-content:center; background:rgba(5,2,15,.95); gap:24px;}
+</style>
+</head>
+<body onclick="tryShoot(event)">
+
+<div id="topbar">
+  <div class="toy-slots" id="toySlots"></div>
+  <div id="progressWrap">
+    <div id="progressBar"></div>
+    <div id="progressText">0 / 12</div>
+  </div>
+  <div id="score">⭐ 0</div>
+</div>
+
+<div id="game">
+  <div id="targets_area"></div>
+  <div id="character_wrap">
+    <img id="character" alt="character" style="display:none">
+    <div id="charFallback" class="char-fallback">🤺</div>
+  </div>
+</div>
+
+<div id="cardOverlay">
+  <div id="card">
+    <div id="cardLabel" style="color:var(--neon); text-transform:uppercase;">New word</div>
+    <div id="cardWord">—</div>
+    <button class="btn3d" id="readyBtn">Ready ✓</button>
+  </div>
+</div>
+
+<div id="prize">
+  <div id="prizeBox">
+    <div id="prizeFallback" style="font-size:150px;">🧸</div>
+    <div id="prizeText" style="font-size:32px; color:var(--neon3);">+100 ⭐</div>
+  </div>
+</div>
+
+<div id="win">
+  <h1 style="font-size:54px; color:var(--neon);">🎉 VICTORY! 🎉</h1>
+  <p id="winScore" style="font-size:26px;">Score: 0</p>
+  <button class="btn3d" onclick="location.reload()">Restart</button>
+</div>
+
+<script>
+const CONFIG = {
+  characterImg: "https://i.yapx.ru/d7zoE.png",
+  targetImg: "https://i.yapx.ru/d7zoD.png",
+  cards: [
+    { word: "FUN,RUN,SUN", toy: "https://i.yapx.ru/d7zvV.png", pts: 100 }, { word: "HUT,HUG,GUN", toy: "https://i.yapx.ru/d7zvW.png", pts: 100 },
+    { word: "FAN,FAT,HAT", toy: "https://i.yapx.ru/d7zvX.png", pts: 120 }, { word: "DAD,MAD,LAP", toy: "https://i.yapx.ru/d7zvY.png", pts: 120 },
+    { word: "TEN,PEN,HEN", toy: "https://i.yapx.ru/d7zvZ.png", pts: 150 }, { word: "LET,BELT,TELL", toy: "https://i.yapx.ru/d7zva.png", pts: 150 },
+    { word: "MOB,HOP,FOG", toy: "https://i.yapx.ru/d7zvc.png", pts: 180 }, { word: "LOP,MOP,BOB", toy: "https://i.yapx.ru/d7zvd.png", pts: 180 },
+    { word: "HUT,HAT,HOT", toy: "https://i.yapx.ru/d7zve.png", pts: 200 }, { word: "HUG,RAT,ROT", toy: "https://i.yapx.ru/d7zvf.png", pts: 200 },
+    { word: "WIN,SIP,RISK", toy: "https://i.yapx.ru/d7zvg.png", pts: 250 }, { word: "WIP,HIP,HILL", toy: "https://i.yapx.ru/d7zvi.png", pts: 300 }
+  ],
+  speed: 2 // Скорость движения мишеней
+};
+
+let solved = 0, score = 0, busy = false;
+const targets = [];
+const area = document.getElementById('targets_area');
+
+/* ЗВУКИ */
+let actx;
+function beep(f, d=0.1, t="sine", v=0.1) {
+  if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+  const o=actx.createOscillator(), g=actx.createGain();
+  o.type=t; o.frequency.value=f; g.gain.value=v;
+  o.connect(g); g.connect(actx.destination);
+  o.start(); o.stop(actx.currentTime+d);
+}
+
+/* ИНИЦИАЛИЗАЦИЯ МИШЕНЕЙ */
+CONFIG.cards.forEach((c, i) => {
+  const el = document.createElement('div');
+  el.className = 'target';
+  el.innerHTML = CONFIG.targetImg ? `<img src="${CONFIG.targetImg}">` : `<div class="fallback">${i+1}</div>`;
+  area.appendChild(el);
+  
+  const data = {
+    el,
+    x: Math.random() * (window.innerWidth - 100),
+    y: Math.random() * (area.offsetHeight - 100),
+    dx: (Math.random() - 0.5) * CONFIG.speed * 2,
+    dy: (Math.random() - 0.5) * CONFIG.speed * 2,
+    hit: false
+  };
+  targets.push(data);
+  
+  const slot = document.createElement('div');
+slot.className = 'toy-slot';
+slot.innerHTML = `<img src="${c.toy}" style="width:100%; height:100%; object-fit:contain;">`;
+document.getElementById('toySlots').appendChild(slot);
+});
+
+/* АНИМАЦИЯ ДВИЖЕНИЯ */
+function update() {
+  targets.forEach(t => {
+    if (t.hit) return;
+    t.x += t.dx;
+    t.y += t.dy;
+
+    if (t.x <= 0 || t.x >= area.offsetWidth - 100) t.dx *= -1;
+    if (t.y <= 0 || t.y >= area.offsetHeight - 100) t.dy *= -1;
+
+    t.el.style.transform = `translate(${t.x}px, ${t.y}px)`;
+  });
+  requestAnimationFrame(update);
+}
+update();
+
+/* ЛОГИКА ВЫСТРЕЛА */
+function tryShoot(e) {
+  if (busy || e.target.closest('#card') || e.target.closest('#win')) return;
+  
+  const char = document.getElementById(CONFIG.characterImg ? 'character' : 'charFallback');
+  char.classList.add('shoot');
+  setTimeout(() => char.classList.remove('shoot'), 200);
+  beep(150, 0.1, "sawtooth");
+
+  const startX = window.innerWidth / 2;
+  const startY = window.innerHeight - 50;
+  const targetX = e.clientX;
+  const targetY = e.clientY;
+
+  // Создаем снаряд
+  const ball = document.createElement('div');
+  ball.className = 'ball';
+  document.body.appendChild(ball);
+
+  const dur = 400, t0 = performance.now();
+  
+  function fly(now) {
+    let p = Math.min(1, (now - t0) / dur);
+    ball.style.left = (startX + (targetX - startX) * p - 10) + 'px';
+    ball.style.top = (startY + (targetY - startY) * p - 10) + 'px';
+
+    if (p < 1) requestAnimationFrame(fly);
+    else {
+      ball.remove();
+      checkHit(targetX, targetY);
+    }
+  }
+  requestAnimationFrame(fly);
+}
+
+function checkHit(x, y) {
+  let hitTarget = null;
+  
+  // Проверяем, попали ли в какую-то мишень
+  targets.forEach((t, i) => {
+    if (t.hit) return;
+    const rect = t.el.getBoundingClientRect();
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+      hitTarget = {t, i};
+    }
+  });
+
+  if (hitTarget) {
+    busy = true;
+    hitTarget.t.hit = true;
+    hitTarget.t.el.classList.add('hit');
+    beep(400, 0.2, "square");
+    setTimeout(() => openCard(hitTarget.i), 500);
+  } else {
+    // ПРОМАХ
+    beep(80, 0.3, "sine", 0.2); // Глухой звук промаха
+  }
+}
+
+function openCard(i) {
+  const c = CONFIG.cards[i];
+  document.getElementById('cardWord').textContent = c.word;
+  document.getElementById('cardOverlay').style.display = 'flex';
+}
+
+document.getElementById('readyBtn').onclick = () => {
+  document.getElementById('cardOverlay').style.display = 'none';
+  const c = CONFIG.cards[targets.findIndex(t => t.hit && !t.counted)];
+  const idx = targets.findIndex(t => t.hit && !t.counted);
+  targets[idx].counted = true;
+  
+  solved++;
+  score += c.pts;
+  
+  // HUD
+  document.getElementById('score').textContent = '⭐ ' + score;
+  document.getElementById('progressBar').style.width = (solved / CONFIG.cards.length * 100) + '%';
+  document.getElementById('progressText').textContent = `${solved} / ${CONFIG.cards.length}`;
+  document.querySelectorAll('.toy-slot')[idx].classList.add('filled');
+
+  // Prize
+  const pBox = document.getElementById('prize');
+  document.getElementById('prizeFallback').innerHTML = `<img src="${c.toy}" style="width:180px; height:180px; object-fit:contain;">`;
+  document.getElementById('prizeText').textContent = '+' + c.pts + ' ⭐';
+  pBox.style.display = 'flex';
+  beep(600, 0.1); beep(800, 0.1);
+  
+  setTimeout(() => {
+    pBox.style.display = 'none';
+    busy = false;
+    if (solved >= CONFIG.cards.length) {
+      document.getElementById('winScore').textContent = 'Total Score: ' + score;
+      document.getElementById('win').style.display = 'flex';
+    }
+  }, 1500);
+};
+
+if(CONFIG.characterImg) {
+  document.getElementById('character').src = CONFIG.characterImg;
+  document.getElementById('character').style.display = 'block';
+  document.getElementById('charFallback').style.display = 'none';
+}
+</script>
+</body>
+</html>
